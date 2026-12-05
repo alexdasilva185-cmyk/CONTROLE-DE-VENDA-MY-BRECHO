@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { Download, Share2, PlusSquare, X, Smartphone, CheckCircle } from 'lucide-react';
+import { Download, Share2, PlusSquare, X, Smartphone, CheckCircle2 } from 'lucide-react';
+import { Modal } from './ui/Modal';
 
 export const PWAInstallBanner: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -13,140 +14,143 @@ export const PWAInstallBanner: React.FC = () => {
 
   return (
     <>
-      {/* Banner for Chromium / Android / Desktop */}
       {isInstallable && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 p-4 text-white shadow-xl shadow-emerald-950/40">
-          <button
-            onClick={() => setIsDismissed(true)}
-            className="absolute top-2 right-2 p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition"
-            aria-label="Fechar aviso"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm border border-white/30 text-white shadow-inner">
-              <Smartphone className="w-6 h-6" />
-            </div>
-            <div className="flex-1 pr-6">
-              <h4 className="text-sm font-bold tracking-tight">Instalar no Celular</h4>
-              <p className="text-xs text-emerald-100 mt-0.5">
-                Use como aplicativo direto na sua tela inicial, sem precisar de navegador!
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={install}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 px-4 text-xs font-bold text-emerald-900 shadow-md hover:bg-emerald-50 active:scale-[0.98] transition cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-emerald-600" />
-            Adicionar à Tela Inicial
-          </button>
-        </div>
-      )}
-
-      {/* Button & Guide for iOS Safari */}
-      {isIOS && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-800 to-slate-900 border border-slate-700 p-4 text-white shadow-lg">
-          <button
-            onClick={() => setIsDismissed(true)}
-            className="absolute top-2 right-2 p-1.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded-full transition"
-            aria-label="Fechar aviso"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400">
+        <div className="relative rounded-[18px] surface-sync-active p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 pr-8 sm:pr-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00D68F]/15 border border-[#00D68F]/30 text-[#00D68F]">
               <Smartphone className="w-5 h-5" />
             </div>
-            <div className="flex-1 pr-6">
-              <h4 className="text-sm font-semibold text-white">Usar no iPhone / iPad</h4>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Instale este app na sua tela de início para abrir em tela cheia.
+            <div>
+              <h4 className="text-[14px] font-semibold text-[#F5F7FA]">
+                Instalar aplicativo no aparelho
+              </h4>
+              <p className="text-[12px] text-[#A7B6C5] mt-0.5">
+                Acesse direto pela tela inicial em tela cheia e com suporte offline.
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowIOSGuide(true)}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 px-4 text-xs font-bold text-white shadow hover:bg-emerald-500 active:scale-[0.98] transition cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Ver como instalar no iPhone
-          </button>
-        </div>
-      )}
 
-      {/* iOS Safari Step-by-Step Guide Modal */}
-      {showIOSGuide && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-6 text-white shadow-2xl animate-in slide-in-from-bottom duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <h3 className="font-bold text-base text-white">Instalar no iPhone</h3>
-              </div>
-              <button
-                onClick={() => setShowIOSGuide(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div className="flex items-start gap-3.5 rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/50">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs">
-                  1
-                </div>
-                <div>
-                  <p className="text-xs text-slate-200">
-                    Toque no botão <strong>Compartilhar</strong> na barra inferior do Safari.
-                  </p>
-                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-                    <Share2 className="w-4 h-4" /> Ícone de compartilhamento
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/50">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs">
-                  2
-                </div>
-                <div>
-                  <p className="text-xs text-slate-200">
-                    Role a lista para baixo e toque em <strong>"Adicionar à Tela de Início"</strong>.
-                  </p>
-                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-                    <PlusSquare className="w-4 h-4" /> Adicionar à Tela de Início
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/50">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs">
-                  3
-                </div>
-                <div>
-                  <p className="text-xs text-slate-200">
-                    Toque em <strong>Adicionar</strong> no canto superior direito. Pronto! O app estará na sua tela inicial!
-                  </p>
-                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-                    <CheckCircle className="w-4 h-4" /> Funciona offline e como app nativo
-                  </div>
-                </div>
-              </div>
-            </div>
-
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setShowIOSGuide(false)}
-              className="mt-5 w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-500 transition cursor-pointer"
+              type="button"
+              onClick={install}
+              className="btn-primary-green flex-1 sm:flex-initial min-h-[40px] px-4 rounded-xl text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              Entendido!
+              <Download className="w-4 h-4" />
+              <span>Instalar app</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsDismissed(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[#718491] hover:text-[#F5F7FA] hover:bg-[#142A32] transition cursor-pointer absolute top-3 right-3 sm:static"
+              aria-label="Fechar aviso"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
+
+      {isIOS && (
+        <div className="relative rounded-[18px] surface-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 pr-8 sm:pr-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00D68F]/15 border border-[#00D68F]/30 text-[#00D68F]">
+              <Smartphone className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-[14px] font-semibold text-[#F5F7FA]">
+                Instalar no iPhone / iPad
+              </h4>
+              <p className="text-[12px] text-[#A7B6C5] mt-0.5">
+                Adicione o MY Brechó à tela de início para abrir como app nativo.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(true)}
+              className="btn-primary-green flex-1 sm:flex-initial min-h-[40px] px-4 rounded-xl text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              <span>Ver instruções</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsDismissed(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[#718491] hover:text-[#F5F7FA] hover:bg-[#142A32] transition cursor-pointer absolute top-3 right-3 sm:static"
+              aria-label="Fechar aviso"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Modal
+        isOpen={showIOSGuide}
+        onClose={() => setShowIOSGuide(false)}
+        title="Instalar no iPhone"
+        subtitle="Passo a passo no Safari"
+        icon={
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00D68F]/15 border border-[#00D68F]/30 text-[#00D68F]">
+            <Smartphone className="w-4.5 h-4.5" />
+          </div>
+        }
+        maxWidthClass="max-w-sm"
+      >
+        <div className="p-5 space-y-3">
+          <div className="flex items-start gap-3 rounded-[14px] bg-[#0B1A21] border border-[#254049] p-3.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#00D68F]/15 text-[#00D68F] font-bold text-[12px]">
+              1
+            </span>
+            <div className="text-[12px] text-[#A7B6C5] leading-relaxed">
+              Toque em <strong className="text-[#F5F7FA]">Compartilhar</strong> na barra inferior do
+              Safari.
+              <div className="mt-1 inline-flex items-center gap-1.5 text-[#00D68F] font-medium">
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Ícone de compartilhamento</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-[14px] bg-[#0B1A21] border border-[#254049] p-3.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#00D68F]/15 text-[#00D68F] font-bold text-[12px]">
+              2
+            </span>
+            <div className="text-[12px] text-[#A7B6C5] leading-relaxed">
+              Selecione <strong className="text-[#F5F7FA]">Adicionar à Tela de Início</strong>.
+              <div className="mt-1 inline-flex items-center gap-1.5 text-[#00D68F] font-medium">
+                <PlusSquare className="w-3.5 h-3.5" />
+                <span>Adicionar à Tela de Início</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-[14px] bg-[#0B1A21] border border-[#254049] p-3.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#00D68F]/15 text-[#00D68F] font-bold text-[12px]">
+              3
+            </span>
+            <div className="text-[12px] text-[#A7B6C5] leading-relaxed">
+              Confirme em <strong className="text-[#F5F7FA]">Adicionar</strong> no canto superior
+              direito.
+              <div className="mt-1 inline-flex items-center gap-1.5 text-[#00D68F] font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Pronto para uso offline</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowIOSGuide(false)}
+            className="btn-primary-green mt-2 w-full min-h-[46px] rounded-[14px] text-[13px] font-bold cursor-pointer"
+          >
+            Entendido
+          </button>
+        </div>
+      </Modal>
     </>
   );
 };

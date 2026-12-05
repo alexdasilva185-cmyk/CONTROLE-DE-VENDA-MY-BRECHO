@@ -1,53 +1,164 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg-primary: #071218;
+  --color-bg-secondary: #0B1A21;
+  --color-bg-card: #10232B;
+  --color-bg-elevated: #142A32;
+  --color-accent: #00D68F;
+  --color-accent-secondary: #00C9A7;
+  --color-accent-glow: #35F2B0;
+  --color-ink-primary: #F5F7FA;
+  --color-ink-secondary: #A7B6C5;
+  --color-ink-muted: #718491;
+  --color-border-subtle: #254049;
+  --color-cost: #F5CB55;
+  --color-danger: #F87171;
+}
+
 @layer base {
   :root {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    --bg-primary: #071218;
+    --bg-secondary: #0B1A21;
+    --bg-card: #10232B;
+    --bg-elevated: #142A32;
+    --accent-primary: #00D68F;
+    --accent-secondary: #00C9A7;
+    --accent-glow: #35F2B0;
+    --text-primary: #F5F7FA;
+    --text-secondary: #A7B6C5;
+    --text-muted: #718491;
+    --border-subtle: #254049;
+    --cost-amber: #F5CB55;
+    --danger-red: #F87171;
+    color-scheme: dark;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  html,
+  body {
+    background-color: #071218;
+    color: #F5F7FA;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    overflow-x: clip;
   }
 
   body {
-    -webkit-tap-highlight-color: transparent;
     user-select: none;
     -webkit-touch-callout: none;
-    overscroll-behavior-y: none;
   }
 
-  input, textarea, select {
+  input,
+  textarea,
+  select {
     user-select: auto;
     -webkit-user-select: auto;
   }
 
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #00D68F;
+    outline-offset: 2px;
+  }
+
   .font-mono {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 }
 
-/* Safe area insets for mobile edge-to-edge notch displays */
+/* Tabular financial figures for crisp vertical alignment and zero jitter */
+.tabular-money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Signature fintech surfaces */
+.surface-card {
+  background-color: #10232B;
+  border: 1px solid #254049;
+  box-shadow: 0 8px 28px -12px rgba(2, 10, 14, 0.7);
+}
+
+.surface-elevated {
+  background-color: #142A32;
+  border: 1px solid #254049;
+}
+
+.surface-hero-finance {
+  background: linear-gradient(155deg, #122E33 0%, #0E222A 52%, #0B1A21 100%);
+  border: 1px solid rgba(0, 214, 143, 0.24);
+  box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(53, 242, 176, 0.08);
+}
+
+.surface-sync-active {
+  background: linear-gradient(145deg, #0D2D2B 0%, #10232B 100%);
+  border: 1px solid rgba(0, 214, 143, 0.26);
+}
+
+.btn-primary-green {
+  background: linear-gradient(135deg, #00D68F 0%, #00C9A7 100%);
+  color: #071218;
+  box-shadow: 0 10px 24px -10px rgba(0, 214, 143, 0.48);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.btn-primary-green:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 26px -10px rgba(53, 242, 176, 0.55);
+}
+
+.btn-primary-green:active {
+  transform: scale(0.98);
+}
+
+/* Safe area insets for mobile notch & home indicator */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 16px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 16px);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Custom sleek scrollbar */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+/* Smooth reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #254049;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #335865;
 }
 
-/* Ocultar selos/badges e gavetas injetadas automaticamente pela Netlify */
+/* Hide third-party injected badges if any */
 iframe[src*="netlify"],
 iframe[id*="netlify"],
 [id*="netlify-badge"],

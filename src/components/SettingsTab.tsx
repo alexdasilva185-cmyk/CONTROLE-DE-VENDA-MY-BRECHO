@@ -5,7 +5,6 @@ import { syncLocalSalesToCloud } from '../lib/firestoreService';
 import { useAuth } from '../context/AuthContext';
 import { FirebaseAuthHelperModal } from './FirebaseAuthHelperModal';
 import {
-  SlidersHorizontal,
   Store,
   Percent,
   Download,
@@ -16,7 +15,6 @@ import {
   Check,
   ShieldCheck,
   Smartphone,
-  Cloud,
   CloudCheck,
   LogIn,
   LogOut,
@@ -26,6 +24,8 @@ import {
   ExternalLink,
   Copy,
 } from 'lucide-react';
+import { ConfirmDialog } from './ui/Modal';
+import { ToastNotification, ToastVariant } from './ui/ToastNotification';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -43,7 +43,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onUpdateSettings,
   onClearAll,
   onPurgeMock,
-  onResetSample,
   onImportData,
 }) => {
   const {
@@ -51,21 +50,27 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     isLoggingIn,
     authError,
     isUnauthorizedDomain,
-    currentDomain,
     signInWithGoogle,
     signOutUser,
   } = useAuth();
+
   const [businessName, setBusinessName] = useState(settings.businessName || '');
   const [defaultMargin, setDefaultMargin] = useState(String(settings.defaultProfitMargin || 50));
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
-  const [purgeMessage, setPurgeMessage] = useState<string | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
   const [showAuthHelper, setShowAuthHelper] = useState(false);
-  const [confirmZerarStep, setConfirmZerarStep] = useState(false);
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [toast, setToast] = useState<{ message: string; variant: ToastVariant } | null>(null);
 
-  // Sync state whenever settings change (e.g. from cloud or initial load)
+  const notify = (message: string, variant: ToastVariant = 'success') => {
+    setToast({ message, variant });
+    setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 3500);
+  };
+
   useEffect(() => {
     if (settings.businessName) setBusinessName(settings.businessName);
     if (settings.defaultProfitMargin !== undefined) {
@@ -81,6 +86,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       defaultProfitMargin: marginNum,
     });
     setSavedSuccess(true);
+    notify('Ajustes salvos com sucesso');
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
@@ -89,22 +95,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setSyncingCloud(true);
     try {
       const count = await syncLocalSalesToCloud(user.uid, sales);
-      setSyncMessage(`${count} vendas sincronizadas com a nuvem!`);
-      setTimeout(() => setSyncMessage(null), 3500);
+      notify(`${count} registros sincronizados com a nuvem`);
     } catch {
-      setSyncMessage('Erro na sincronização.');
-      setTimeout(() => setSyncMessage(null), 3000);
+      notify('Erro na sincronização com a nuvem', 'error');
     } finally {
       setSyncingCloud(false);
     }
   };
 
   const handlePurgeMockData = async () => {
-    if (onPurgeMock) {
-      const count = await onPurgeMock();
-      setPurgeMessage(typeof count === 'number' && count > 0 ? `${count} vendas aleatórias apagadas da nuvem!` : 'Nenhum dado aleatório pendente na nuvem!');
-      setTimeout(() => setPurgeMessage(null), 4000);
-    }
+    if (!onPurgeMock) return;
+    const count = await onPurgeMock();
+    notify(
+      typeof count === 'number' && count > 0
+        ? `${count} registros de teste removidos da nuvem`
+        : 'Nenhum registro de teste encontrado na nuvem',
+      'info'
+    );
   };
 
   const copyFirestorePath = () => {
@@ -116,13 +123,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   };
 
   const handleExportBackup = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sales, null, 2));
+    const dataStr =
+      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sales, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `backup_vendas_${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchor.setAttribute(
+      'download',
+      `backup_vendas_${new Date().toISOString().split('T')[0]}.json`
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    notify('Backup JSON baixado com sucesso');
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,351 +147,357 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         const parsed = JSON.parse(event.target?.result as string);
         if (Array.isArray(parsed)) {
           onImportData(parsed);
-          alert('Backup restaurado com sucesso! Suas vendas foram carregadas.');
+          notify('Backup restaurado com sucesso');
         } else {
-          alert('Arquivo de backup inválido.');
+          notify('Arquivo de backup inválido', 'error');
         }
       } catch {
-        alert('Erro ao ler o arquivo de backup.');
+        notify('Não foi possível ler o arquivo de backup', 'error');
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleConfirmClearAll = async () => {
+    setIsClearing(true);
+    try {
+      await onClearAll();
+      setIsClearDialogOpen(false);
+      notify('Todos os lançamentos foram apagados');
+    } finally {
+      setIsClearing(false);
+    }
   };
 
   return (
-    <div className="space-y-4 pb-20">
-      {/* Header */}
-      <div className="px-1">
-        <h2 className="text-base font-extrabold text-white flex items-center gap-2">
-          <SlidersHorizontal className="w-5 h-5 text-emerald-400" />
-          <span>Ajustes & Banco de Dados</span>
+    <div className="space-y-4">
+      <div className="px-0.5">
+        <h2 className="text-[22px] font-bold text-[#F5F7FA] tracking-tight">
+          Ajustes e banco de dados
         </h2>
-        <p className="text-xs text-slate-400">
-          Personalize seu aplicativo e sincronize seus lançamentos na nuvem
+        <p className="text-[13px] text-[#A7B6C5]">
+          Gerencie sua conta em nuvem, preferências do brechó e backups
         </p>
       </div>
 
-      {/* Cloud Database (Firestore) Integration Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/60 border border-emerald-500/40 p-4 space-y-3 shadow-xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">Banco de Dados em Nuvem</h3>
-              <p className="text-[11px] text-emerald-300">
-                {user ? 'Conectado e salvando em tempo real' : 'Armazenamento local ativo'}
-              </p>
-            </div>
-          </div>
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        </div>
-
-        {user ? (
-          <div className="rounded-2xl bg-slate-950/70 p-3 border border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt="" className="w-7 h-7 rounded-full border border-emerald-500" />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center">
-                    {user.email?.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div>
-                  <p className="text-xs font-bold text-white leading-tight truncate max-w-[190px]">
-                    {user.displayName || user.email}
-                  </p>
-                  <p className="text-[10px] text-slate-400">{user.email}</p>
-                </div>
+      {/* Responsive 2-column grid on desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* Cloud Sync Card */}
+        <section className="surface-sync-active rounded-[20px] p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00D68F]/15 border border-[#00D68F]/30 text-[#00D68F]">
+                <Database className="w-5 h-5" />
               </div>
-              <button
-                onClick={signOutUser}
-                className="text-xs font-semibold text-slate-400 hover:text-rose-400 p-1.5 rounded-lg transition"
-                title="Desconectar"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#F5F7FA]">
+                  Banco de dados em nuvem
+                </h3>
+                <p className="text-[12px] text-[#A7B6C5]">
+                  {user ? 'Sincronização em tempo real ativa' : 'Armazenamento local ativo'}
+                </p>
+              </div>
             </div>
+            <span
+              className={`text-[12px] font-semibold ${
+                user ? 'text-[#00D68F]' : 'text-[#718491]'
+              }`}
+            >
+              {user ? 'Ativo' : 'Local'}
+            </span>
+          </div>
 
-            <div className="rounded-xl bg-slate-900/90 border border-emerald-500/30 p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Caminho no Firebase:</span>
+          {user ? (
+            <div className="rounded-[16px] bg-[#0B1A21]/90 border border-[#254049] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || 'Usuário'}
+                      referrerPolicy="no-referrer"
+                      className="w-9 h-9 rounded-full border border-[#00D68F]/50 object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[#00D68F]/15 text-[#00D68F] font-bold text-sm flex items-center justify-center shrink-0">
+                      {user.email?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#F5F7FA] truncate">
+                      {user.displayName || user.email}
+                    </p>
+                    <p className="text-[12px] text-[#718491] truncate">{user.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#A7B6C5] hover:text-[#F87171] hover:bg-[#F87171]/10 transition cursor-pointer"
+                  title="Desconectar"
+                  aria-label="Desconectar conta"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-[#10232B] border border-[#254049] p-3 flex items-center justify-between gap-2 text-[12px]">
+                <span className="text-[#A7B6C5]">Coleção Firebase:</span>
                 <button
                   type="button"
                   onClick={copyFirestorePath}
-                  className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-mono text-[10px] bg-slate-800 px-2 py-0.5 rounded cursor-pointer"
-                  title="Copiar caminho da coleção"
+                  className="inline-flex items-center gap-1.5 text-[#00D68F] hover:text-[#35F2B0] font-mono text-[11px] bg-[#142A32] px-2.5 py-1 rounded-lg border border-[#254049] cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
-                  <span>{copiedPath ? 'Copiado!' : `users/${user.uid.slice(0, 8)}.../sales`}</span>
+                  <span>{copiedPath ? 'Copiado' : `users/${user.uid.slice(0, 8)}.../sales`}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-emerald-300 leading-tight">
-                ⚡ <strong>Tempo Real Ativo:</strong> Qualquer dado novo colocado no Firebase ou no app atualiza instantaneamente no seu celular e no site.
-              </p>
+
+              <button
+                type="button"
+                onClick={handleManualCloudSync}
+                disabled={syncingCloud}
+                className="w-full min-h-[44px] rounded-[14px] bg-[#0D2E29] hover:bg-[#123c35] border border-[#00D68F]/35 text-[13px] font-semibold text-[#35F2B0] inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+              >
+                <CloudCheck className="w-4 h-4" />
+                <span>{syncingCloud ? 'Sincronizando...' : 'Sincronizar agora'}</span>
+              </button>
             </div>
+          ) : (
+            <div className="rounded-[16px] bg-[#0B1A21]/90 border border-[#254049] p-4 space-y-3">
+              <p className="text-[13px] text-[#A7B6C5] leading-relaxed">
+                Conecte sua conta Google para manter vendas, custos e vale-créditos sincronizados
+                entre celular e computador.
+              </p>
 
-            <button
-              onClick={handleManualCloudSync}
-              disabled={syncingCloud}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/50 py-2 text-xs font-bold text-emerald-300 transition cursor-pointer"
-            >
-              <CloudCheck className="w-4 h-4" />
-              <span>{syncingCloud ? 'Sincronizando...' : syncMessage || 'Sincronizar Agora'}</span>
-            </button>
-          </div>
-        ) : (
-          <div className="rounded-2xl bg-slate-950/70 p-3.5 border border-slate-800 space-y-3">
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Conecte sua conta do Google para sincronizar suas vendas automaticamente na nuvem. Seus dados nunca serão perdidos caso troque de aparelho!
-            </p>
-
-            {authError && (
-              <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 p-2.5 text-xs text-rose-200 space-y-2">
-                <div className="flex items-start gap-1.5 font-bold text-rose-300">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>Erro ao conectar com Google</span>
+              {authError && (
+                <div className="rounded-xl bg-[#F87171]/10 border border-[#F87171]/35 p-3 text-[12px] text-[#F5F7FA] space-y-2.5">
+                  <div className="flex items-start gap-2 font-semibold text-[#F87171]">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>Erro ao conectar com Google</span>
+                  </div>
+                  <p className="text-[#A7B6C5] leading-snug">{authError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthHelper(true)}
+                    className="w-full min-h-[40px] rounded-xl bg-[#F5CB55] hover:bg-[#f7d56e] text-[#071218] font-bold text-[12px] inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Globe className="w-4 h-4" />
+                    <span>Como liberar domínio</span>
+                  </button>
                 </div>
-                <p className="text-[11px] leading-tight text-rose-200">
-                  {authError}
-                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                disabled={isLoggingIn}
+                className="btn-primary-green w-full min-h-[46px] rounded-[14px] text-[13px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isLoggingIn ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Conectando ao Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn className="w-4 h-4" />
+                    <span>Conectar com Google</span>
+                  </>
+                )}
+              </button>
+
+              <div className="pt-2 flex items-center justify-between text-[12px] text-[#718491] border-t border-[#254049]/70">
+                <span>Hospedado na Vercel?</span>
                 <button
                   type="button"
                   onClick={() => setShowAuthHelper(true)}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2 px-3 text-xs transition cursor-pointer shadow"
+                  className="text-[#00D68F] hover:text-[#35F2B0] font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Globe className="w-3.5 h-3.5" />
-                  <span>Como Liberar Domínio da Vercel</span>
+                  <span>Configurar domínio</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </button>
               </div>
+            </div>
+          )}
+        </section>
+
+        {/* General Business Settings */}
+        <form onSubmit={handleSaveGeneral} className="surface-card rounded-[20px] p-5 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Store className="w-4.5 h-4.5 text-[#00D68F]" />
+            <h3 className="text-[16px] font-semibold text-[#F5F7FA]">Dados do negócio</h3>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[13px] font-medium text-[#A7B6C5]">
+              Nome do brechó / loja
+            </label>
+            <input
+              type="text"
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
+              placeholder="Ex: MY Brechó"
+              className="w-full min-h-[46px] rounded-[14px] bg-[#0B1A21] border border-[#254049] focus:border-[#00D68F] px-3.5 text-[14px] text-[#F5F7FA] focus:outline-none transition"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-1.5 text-[13px] font-medium text-[#A7B6C5]">
+              <Percent className="w-3.5 h-3.5 text-[#00D68F]" />
+              <span>Margem de lucro padrão (%)</span>
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                value={defaultMargin}
+                onChange={(e) => setDefaultMargin(e.target.value)}
+                min="1"
+                max="100"
+                className="w-full min-h-[46px] rounded-[14px] bg-[#0B1A21] border border-[#254049] focus:border-[#00D68F] px-3.5 pr-10 text-[14px] text-[#F5F7FA] tabular-money focus:outline-none transition"
+              />
+              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-[#718491]">
+                %
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+              <span className="text-[11px] text-[#718491]">Atalhos:</span>
+              {[50, 70, 80, 85, 90].map((val) => (
+                <button
+                  type="button"
+                  key={val}
+                  onClick={() => setDefaultMargin(String(val))}
+                  className={`min-h-[32px] px-2.5 rounded-lg border text-[12px] font-semibold tabular-money transition cursor-pointer ${
+                    defaultMargin === String(val)
+                      ? 'bg-[#0D2E29] text-[#35F2B0] border-[#00D68F]/50'
+                      : 'bg-[#142A32] text-[#A7B6C5] border-[#254049] hover:text-[#F5F7FA]'
+                  }`}
+                >
+                  {val}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="btn-primary-green w-full min-h-[46px] rounded-[14px] text-[13px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {savedSuccess ? (
+              <>
+                <Check className="w-4 h-4 stroke-[2.5]" />
+                <span>Ajustes salvos</span>
+              </>
+            ) : (
+              <span>Salvar ajustes</span>
+            )}
+          </button>
+        </form>
+
+        {/* Export & Backup */}
+        <section className="surface-card rounded-[20px] p-5 space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-4.5 h-4.5 text-[#00C9A7]" />
+            <h3 className="text-[16px] font-semibold text-[#F5F7FA]">Planilhas e backup</h3>
+          </div>
+          <p className="text-[13px] text-[#A7B6C5] leading-relaxed">
+            Exporte seus registros em planilha Excel (CSV) ou salve uma cópia de segurança em JSON.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                exportSalesToCSV(sales);
+                notify('Planilha CSV exportada');
+              }}
+              className="min-h-[46px] rounded-[14px] bg-[#142A32] hover:bg-[#193540] border border-[#254049] px-3 text-[12px] font-semibold text-[#F5F7FA] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#00C9A7]" />
+              <span>Exportar CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="min-h-[46px] rounded-[14px] bg-[#142A32] hover:bg-[#193540] border border-[#254049] px-3 text-[12px] font-semibold text-[#F5F7FA] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[#00D68F]" />
+              <span>Backup JSON</span>
+            </button>
+          </div>
+
+          <label className="min-h-[44px] rounded-[14px] bg-[#0B1A21] hover:bg-[#142A32] border border-[#254049] px-3.5 text-[13px] font-medium text-[#A7B6C5] hover:text-[#F5F7FA] flex items-center justify-center gap-2 transition cursor-pointer">
+            <Upload className="w-4 h-4 text-[#718491]" />
+            <span>Restaurar backup de arquivo</span>
+            <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
+          </label>
+        </section>
+
+        {/* Database Maintenance */}
+        <section className="surface-card rounded-[20px] p-5 space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <Trash2 className="w-4.5 h-4.5 text-[#F5CB55]" />
+            <h3 className="text-[16px] font-semibold text-[#F5F7FA]">Gerenciamento de dados</h3>
+          </div>
+          <p className="text-[13px] text-[#A7B6C5] leading-relaxed">
+            Remova eventuais registros antigos de teste ou limpe a base para reiniciar o controle.
+          </p>
+
+          <div className="space-y-2.5 pt-1">
+            {onPurgeMock && (
+              <button
+                type="button"
+                onClick={handlePurgeMockData}
+                className="w-full min-h-[44px] rounded-[14px] bg-[#0B1A21] hover:bg-[#142A32] border border-[#F5CB55]/60 px-3.5 text-[13px] font-semibold text-[#F5CB55] inline-flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Limpar dados de teste da nuvem</span>
+              </button>
             )}
 
             <button
-              onClick={signInWithGoogle}
-              disabled={isLoggingIn}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-4 text-xs shadow-md transition cursor-pointer disabled:opacity-50"
+              type="button"
+              onClick={() => setIsClearDialogOpen(true)}
+              className="w-full min-h-[44px] rounded-[14px] bg-[#F87171]/10 hover:bg-[#F87171]/20 border border-[#F87171]/35 px-3.5 text-[13px] font-semibold text-[#F87171] inline-flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              {isLoggingIn ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin text-slate-950" />
-                  <span>Conectando ao Google...</span>
-                </>
-              ) : (
-                <>
-                  <LogIn className="w-4 h-4" />
-                  <span>Conectar com Google</span>
-                </>
-              )}
+              <Trash2 className="w-4 h-4" />
+              <span>Zerar todas as vendas</span>
             </button>
-
-            {/* Vercel helper tip */}
-            <div className="pt-1 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80">
-              <span>Hospedado na Vercel?</span>
-              <button
-                type="button"
-                onClick={() => setShowAuthHelper(true)}
-                className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-              >
-                <span>Configurar Domínio</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
-            </div>
           </div>
-        )}
+        </section>
       </div>
 
-      {/* General Settings Card */}
-      <form
-        onSubmit={handleSaveGeneral}
-        className="rounded-3xl bg-slate-900 border border-slate-800 p-4 space-y-3.5 shadow-xl"
-      >
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-          <Store className="w-4 h-4 text-emerald-400" />
-          Dados do seu Negócio
-        </h3>
-
-        <div>
-          <label className="block text-xs text-slate-300 font-medium mb-1">
-            Nome do seu Negócio / Loja:
-          </label>
-          <input
-            type="text"
-            value={businessName}
-            onChange={(e) => setBusinessName(e.target.value)}
-            placeholder="Ex: Minha Loja, Pastelaria do Alex..."
-            className="w-full rounded-xl bg-slate-950 border border-slate-700 py-2.5 px-3 text-sm text-white focus:outline-none focus:border-emerald-500"
-          />
+      {/* Quiet App Info Footer */}
+      <div className="text-center text-[12px] text-[#718491] pt-2 pb-2 flex flex-col items-center gap-1">
+        <div className="inline-flex items-center gap-1.5 text-[#A7B6C5] font-medium">
+          <Smartphone className="w-3.5 h-3.5 text-[#00D68F]" />
+          <span>MY Brechó · Gestão Financeira PWA</span>
         </div>
-
-        <div>
-          <label className="block text-xs text-slate-300 font-medium mb-1 flex items-center gap-1">
-            <Percent className="w-3.5 h-3.5 text-emerald-400" />
-            Margem de Lucro Padrão (%):
-          </label>
-          <div className="relative">
-            <input
-              type="number"
-              value={defaultMargin}
-              onChange={(e) => setDefaultMargin(e.target.value)}
-              min="1"
-              max="100"
-              className="w-full rounded-xl bg-slate-950 border border-slate-700 py-2.5 px-3 text-sm text-white font-mono focus:outline-none focus:border-emerald-500"
-            />
-            <span className="absolute right-3 top-2.5 text-sm font-bold text-slate-400">%</span>
-          </div>
-
-          {/* Quick preset chips */}
-          <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
-            <span className="text-[10px] text-slate-400 uppercase font-semibold">Atalhos:</span>
-            {[50, 70, 80, 85, 90].map((val) => (
-              <button
-                type="button"
-                key={val}
-                onClick={() => setDefaultMargin(String(val))}
-                className={`px-2 py-0.5 rounded-lg border text-xs font-mono transition cursor-pointer ${
-                  defaultMargin === String(val)
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500 font-bold'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-750 border-slate-700'
-                }`}
-              >
-                {val}%
-              </button>
-            ))}
-          </div>
-
-          <p className="text-[11px] text-emerald-400/90 mt-1.5 leading-tight">
-            ⚡ Ao salvar, o lucro diário e a média de margem do mês são <strong>atualizados automaticamente</strong> com a porcentagem escolhida.
-          </p>
-        </div>
-
-        <button
-          type="submit"
-          className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-emerald-600 py-2.5 px-4 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow"
-        >
-          {savedSuccess ? (
-            <>
-              <Check className="w-4 h-4" />
-              <span>Margem salva em {defaultMargin}%! Médias recalculadas.</span>
-            </>
-          ) : (
-            <span>Salvar Ajustes</span>
-          )}
-        </button>
-      </form>
-
-      {/* Backup and Data Export */}
-      <div className="rounded-3xl bg-slate-900 border border-slate-800 p-4 space-y-3 shadow-xl">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-teal-400" />
-          Segurança & Planilhas
-        </h3>
-        <p className="text-xs text-slate-400">
-          Você tem autonomia total para exportar planilhas e backups a qualquer momento.
-        </p>
-
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <button
-            onClick={() => exportSalesToCSV(sales)}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 py-2.5 px-3 text-xs font-bold text-teal-300 transition cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Baixar Planilha (CSV)</span>
-          </button>
-
-          <button
-            onClick={handleExportBackup}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 py-2.5 px-3 text-xs font-bold text-emerald-300 transition cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Fazer Backup (JSON)</span>
-          </button>
-        </div>
-
-        {/* Restore Backup file input */}
-        <div className="pt-1">
-          <label className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700/80 py-2.5 px-3 text-xs font-semibold text-slate-300 transition cursor-pointer">
-            <Upload className="w-4 h-4 text-slate-400" />
-            <span>Restaurar Backup do Arquivo</span>
-            <input
-              type="file"
-              accept=".json"
-              onChange={handleImportFile}
-              className="hidden"
-            />
-          </label>
-        </div>
+        <span>Sincronização em nuvem · Suporte offline</span>
       </div>
 
-      {/* Reset & Samples Management */}
-      <div className="rounded-3xl bg-slate-900 border border-slate-800 p-4 space-y-2.5 shadow-xl">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-          Gerenciamento do Banco de Dados
-        </h3>
-        <p className="text-xs text-slate-400">
-          Apague os dados aleatórios criados antes ou zere o banco para colocar suas vendas reais.
-        </p>
+      <ConfirmDialog
+        isOpen={isClearDialogOpen}
+        onClose={() => setIsClearDialogOpen(false)}
+        onConfirm={handleConfirmClearAll}
+        title="Zerar todas as vendas?"
+        description="Esta ação apaga permanentemente todos os registros de vendas e custos deste aparelho e da nuvem. Recomendamos baixar um backup JSON antes."
+        confirmLabel="Apagar tudo"
+        isLoading={isClearing}
+      />
 
-        {purgeMessage && (
-          <div className="rounded-xl bg-emerald-500/20 border border-emerald-500/40 p-2.5 text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
-            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{purgeMessage}</span>
-          </div>
-        )}
-
-        <div className="space-y-2 pt-1">
-          <button
-            type="button"
-            onClick={handlePurgeMockData}
-            className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 py-2.5 px-3 text-xs font-bold text-amber-300 transition cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4 text-amber-400" />
-            <span>Apagar Dados Aleatórios da Nuvem (Firebase)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={async () => {
-              if (!confirmZerarStep) {
-                setConfirmZerarStep(true);
-                setTimeout(() => setConfirmZerarStep(false), 4500);
-                return;
-              }
-              setConfirmZerarStep(false);
-              await onClearAll();
-              setPurgeMessage('Banco de dados completamente zerado e limpo!');
-              setTimeout(() => setPurgeMessage(null), 3500);
-            }}
-            className={`w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 text-xs font-bold transition cursor-pointer ${
-              confirmZerarStep
-                ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse border border-rose-400'
-                : 'bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/40 text-rose-300'
-            }`}
-          >
-            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-            <span>
-              {confirmZerarStep
-                ? '⚠️ Confirmar: Toque aqui para APAGAR TUDO'
-                : 'Zerar Todas as Vendas (Começar do Zero)'}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* App Info Footer */}
-      <div className="text-center text-xs text-slate-500 pt-2 pb-4">
-        <div className="flex items-center justify-center gap-1 text-slate-400 font-semibold mb-1">
-          <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Controle de Vendas & Lucro PWA</span>
-        </div>
-        <p>100% responsivo para celular • Nuvem Firestore ativa • Funciona offline</p>
-      </div>
-
-      {/* Firebase Vercel Domain Authorization Helper Modal */}
       <FirebaseAuthHelperModal
         isOpen={showAuthHelper || isUnauthorizedDomain}
         onClose={() => setShowAuthHelper(false)}
+      />
+
+      <ToastNotification
+        message={toast?.message || null}
+        variant={toast?.variant}
+        onDismiss={() => setToast(null)}
       />
     </div>
   );

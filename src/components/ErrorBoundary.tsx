@@ -1,4 +1,5 @@
 import React from 'react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -49,42 +50,44 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex items-center justify-center p-5">
-          <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xl font-black">
-              !
+        <div className="min-h-screen w-full bg-[#071218] text-[#F5F7FA] flex items-center justify-center p-5">
+          <div className="w-full max-w-sm rounded-[24px] bg-[#10232B] border border-[#254049] p-6 shadow-2xl space-y-4 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5CB55]/15 border border-[#F5CB55]/35 text-[#F5CB55]">
+              <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-base font-extrabold text-white">
+              <h2 className="text-[16px] font-bold text-[#F5F7FA]">
                 Não foi possível abrir esta tela
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                O aplicativo encontrou um dado inconsistente ou uma atualização em andamento. Seus dados salvos estão protegidos.
+              <p className="text-[13px] text-[#A7B6C5] leading-relaxed">
+                O aplicativo encontrou um dado inconsistente ou uma atualização em andamento. Seus
+                dados salvos continuam protegidos.
               </p>
             </div>
 
             {this.state.errorMessage && (
-              <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] font-mono text-rose-300 break-words text-left max-h-24 overflow-y-auto">
+              <div className="rounded-xl bg-[#0B1A21] border border-[#254049] p-3 text-[11px] font-mono text-[#F87171] break-words text-left max-h-24 overflow-y-auto">
                 {this.state.errorMessage}
               </div>
             )}
 
-            <div className="space-y-2 pt-1">
+            <div className="space-y-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => this.setState({ hasError: false, errorMessage: '' })}
-                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs py-3 px-4 transition cursor-pointer"
+                className="btn-primary-green w-full min-h-[46px] rounded-[14px] text-[13px] font-bold cursor-pointer"
               >
-                Tentar Novamente
+                Tentar novamente
               </button>
               <button
                 type="button"
                 onClick={() => {
                   void clearServiceWorkerCachesAndReload();
                 }}
-                className="w-full rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 font-bold text-xs py-2.5 px-4 transition cursor-pointer"
+                className="w-full min-h-[44px] rounded-[14px] bg-[#142A32] hover:bg-[#193540] border border-[#254049] text-[#A7B6C5] hover:text-[#F5F7FA] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                Limpar Cache e Recarregar App
+                <RefreshCw className="w-4 h-4" />
+                <span>Limpar cache e recarregar</span>
               </button>
             </div>
           </div>

@@ -13,18 +13,20 @@ import {
   Search,
   MessageCircle,
   Trash2,
-  Clock,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   History,
   Phone,
-  User,
   ArrowDownRight,
-  Filter,
+  FileText,
+  Users,
 } from 'lucide-react';
 import { AddCreditModal } from './AddCreditModal';
 import { DeductCreditModal } from './DeductCreditModal';
+import { MetricCard } from './ui/MetricCard';
+import { EmptyState } from './ui/EmptyState';
+import { ConfirmDialog } from './ui/Modal';
+import { ToastNotification } from './ui/ToastNotification';
 
 interface CreditsTabProps {
   credits: CustomerCredit[];
@@ -54,9 +56,10 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
   const [statusFilter, setStatusFilter] = useState<'active' | 'used' | 'all'>('active');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [creditToDeduct, setCreditToDeduct] = useState<CustomerCredit | null>(null);
+  const [creditToDelete, setCreditToDelete] = useState<CustomerCredit | null>(null);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Metrics
   const activeCredits = useMemo(
     () => credits.filter((c) => c.status === 'active' && c.remainingAmount > 0),
     [credits]
@@ -72,10 +75,8 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
     [credits]
   );
 
-  // Filtered list
   const filteredList = useMemo(() => {
     return credits.filter((item) => {
-      // Status filter
       if (statusFilter === 'active' && (item.status !== 'active' || item.remainingAmount <= 0.01)) {
         return false;
       }
@@ -83,7 +84,6 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
         return false;
       }
 
-      // Search filter
       if (searchTerm.trim()) {
         const query = searchTerm.toLowerCase().trim();
         const matchesName = String(item.customerName || '').toLowerCase().includes(query);
@@ -109,80 +109,76 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!creditToDelete) return;
+    await onDeleteCredit(creditToDelete.id);
+    setCreditToDelete(null);
+    setToastMsg('Vale-crédito excluído com sucesso');
+    setTimeout(() => setToastMsg(null), 2600);
+  };
+
   return (
-    <div className="space-y-4 pb-20">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between gap-3 px-0.5">
         <div>
-          <h2 className="text-base font-extrabold text-white flex items-center gap-2">
-            <Gift className="w-5 h-5 text-emerald-400" />
-            <span>Vale-Crédito & Trocas</span>
+          <h2 className="text-[22px] font-bold text-[#F5F7FA] tracking-tight">
+            Vale-crédito e trocas
           </h2>
-          <p className="text-xs text-slate-400">
-            Controle de saldo das clientes e avisos no WhatsApp
+          <p className="text-[13px] text-[#A7B6C5]">
+            Controle de saldo das clientes e envio de comprovantes
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-black text-xs px-3 py-2 shadow-md shadow-emerald-500/20 active:scale-95 transition cursor-pointer"
+          className="btn-primary-green min-h-[44px] px-4 rounded-[14px] text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <PlusCircle className="w-4 h-4 stroke-[2.5]" />
-          <span>+ Novo Crédito</span>
+          <PlusCircle className="w-4 h-4 stroke-[2.3]" />
+          <span>Novo crédito</span>
         </button>
       </div>
 
-      {/* Top Metrics Cards */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-500/30 p-4 shadow-xl">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">
-            Total em Créditos Ativos
-          </span>
-          <p className="mt-1 text-2xl font-black text-white font-mono">
-            {formatCurrency(totalActiveBalance)}
-          </p>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
-            Saldo pendente para troca
-          </span>
-        </div>
-
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 shadow-xl">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Clientes com Crédito
-          </span>
-          <p className="mt-1 text-2xl font-black text-emerald-400 font-mono">
-            {activeCredits.length} {activeCredits.length === 1 ? 'cliente' : 'clientes'}
-          </p>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
-            {finishedCredits.length} créditos finalizados
-          </span>
-        </div>
+      {/* Top Metrics */}
+      <div className="grid grid-cols-2 gap-3">
+        <MetricCard
+          icon={<Gift className="w-4 h-4" />}
+          label="Total a abater"
+          value={formatCurrency(totalActiveBalance)}
+          sublabel="Saldo ativo para troca"
+          tone="positive"
+        />
+        <MetricCard
+          icon={<Users className="w-4 h-4" />}
+          label="Clientes com crédito"
+          value={`${activeCredits.length} ${activeCredits.length === 1 ? 'cliente' : 'clientes'}`}
+          sublabel={`${finishedCredits.length} finalizados`}
+          tone="default"
+        />
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="space-y-2">
-        {/* Search input */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+      {/* Search & Filter Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+        <div className="sm:col-span-6 relative">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#718491]" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por nome ou WhatsApp..."
-            className="w-full rounded-2xl bg-slate-900 border border-slate-800 py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+            placeholder="Buscar por nome, WhatsApp ou peça..."
+            className="w-full min-h-[44px] rounded-[14px] bg-[#10232B] border border-[#254049] pl-10 pr-4 text-[13px] text-[#F5F7FA] placeholder-[#718491] focus:outline-none focus:border-[#00D68F] transition"
           />
         </div>
 
-        {/* Filter Tabs */}
-        <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-2xl border border-slate-800 text-xs font-bold">
+        <div className="sm:col-span-6 grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-[#0B1A21] border border-[#254049] text-[12px] font-semibold">
           <button
             type="button"
             onClick={() => setStatusFilter('active')}
-            className={`py-1.5 rounded-xl transition cursor-pointer text-center ${
+            className={`min-h-[36px] rounded-[10px] transition cursor-pointer tabular-money ${
               statusFilter === 'active'
-                ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#00D68F] text-[#071218]'
+                : 'text-[#A7B6C5] hover:text-[#F5F7FA]'
             }`}
           >
             Ativos ({activeCredits.length})
@@ -190,21 +186,21 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
           <button
             type="button"
             onClick={() => setStatusFilter('used')}
-            className={`py-1.5 rounded-xl transition cursor-pointer text-center ${
+            className={`min-h-[36px] rounded-[10px] transition cursor-pointer tabular-money ${
               statusFilter === 'used'
-                ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#00D68F] text-[#071218]'
+                : 'text-[#A7B6C5] hover:text-[#F5F7FA]'
             }`}
           >
-            Finalizados ({finishedCredits.length})
+            Zerados ({finishedCredits.length})
           </button>
           <button
             type="button"
             onClick={() => setStatusFilter('all')}
-            className={`py-1.5 rounded-xl transition cursor-pointer text-center ${
+            className={`min-h-[36px] rounded-[10px] transition cursor-pointer tabular-money ${
               statusFilter === 'all'
-                ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#00D68F] text-[#071218]'
+                : 'text-[#A7B6C5] hover:text-[#F5F7FA]'
             }`}
           >
             Todos ({credits.length})
@@ -212,30 +208,30 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
         </div>
       </div>
 
-      {/* Credits List */}
-      <div className="space-y-2.5">
-        {filteredList.length === 0 ? (
-          <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center space-y-2 shadow-xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <Gift className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-bold text-white">Nenhum vale-crédito encontrado</p>
-            <p className="text-xs text-slate-400 max-w-xs mx-auto">
-              {statusFilter === 'active'
-                ? 'Nenhuma cliente possui crédito ativo no momento.'
-                : 'Nenhum crédito cadastrado nesta lista.'}
-            </p>
+      {/* Credits Grid */}
+      {filteredList.length === 0 ? (
+        <EmptyState
+          icon={<Gift className="w-5 h-5" />}
+          title="Nenhum vale-crédito encontrado"
+          description={
+            statusFilter === 'active'
+              ? 'Nenhuma cliente possui crédito ativo no momento.'
+              : 'Nenhum crédito cadastrado corresponde aos filtros selecionados.'
+          }
+          action={
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black hover:bg-emerald-400 transition cursor-pointer"
+              className="btn-primary-green min-h-[44px] px-4 rounded-[14px] text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>Cadastrar Vale-Crédito</span>
+              <span>Cadastrar vale-crédito</span>
             </button>
-          </div>
-        ) : (
-          filteredList.map((credit) => {
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {filteredList.map((credit) => {
             const isFinished = credit.remainingAmount <= 0.01 || credit.status === 'used';
             const isExpanded = expandedHistoryId === credit.id;
             const hasUsages = Array.isArray(credit.usages) && credit.usages.length > 0;
@@ -243,157 +239,144 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
             return (
               <div
                 key={credit.id}
-                className={`rounded-2xl p-4 border transition shadow-lg ${
+                className={`rounded-[18px] p-4 border transition flex flex-col justify-between gap-3 ${
                   isFinished
-                    ? 'bg-slate-900/70 border-slate-800'
-                    : 'bg-slate-900 border-emerald-500/40 hover:border-emerald-500/60'
+                    ? 'bg-[#0B1A21] border-[#254049]/70'
+                    : 'bg-[#10232B] border-[#254049] hover:border-[#00D68F]/40'
                 }`}
               >
-                {/* Top: Customer & Status */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-white truncate">
-                        {credit.customerName}
-                      </h3>
-                      <span
-                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
-                          isFinished
-                            ? 'bg-slate-800 text-slate-400 border-slate-700'
-                            : 'bg-emerald-950 text-emerald-300 border-emerald-800/60'
-                        }`}
-                      >
-                        {isFinished ? 'Zerado / Concluído' : 'Crédito Ativo'}
-                      </span>
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <h3 className="text-[15px] font-semibold text-[#F5F7FA] truncate">
+                          {credit.customerName}
+                        </h3>
+                        <span
+                          className={`text-[11px] font-medium ${
+                            isFinished ? 'text-[#718491]' : 'text-[#00D68F]'
+                          }`}
+                        >
+                          · {isFinished ? 'Concluído' : 'Ativo'}
+                        </span>
+                      </div>
+
+                      {credit.customerPhone && (
+                        <p className="text-[12px] text-[#A7B6C5] tabular-money mt-1 flex items-center gap-1.5">
+                          <Phone className="w-3.5 h-3.5 text-[#00D68F] shrink-0" />
+                          <span>{formatPhoneVisual(credit.customerPhone)}</span>
+                        </p>
+                      )}
                     </div>
 
-                    {credit.customerPhone && (
-                      <p className="text-[11px] text-emerald-400 font-mono mt-0.5 flex items-center gap-1">
-                        <Phone className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span>{formatPhoneVisual(credit.customerPhone)}</span>
+                    <div className="text-right shrink-0">
+                      <span className="text-[11px] text-[#718491] block">Saldo disponível</span>
+                      <p
+                        className={`text-[20px] font-bold tabular-money leading-tight ${
+                          isFinished ? 'text-[#718491] line-through' : 'text-[#00D68F]'
+                        }`}
+                      >
+                        {formatCurrency(credit.remainingAmount)}
                       </p>
-                    )}
+                      <span className="text-[11px] text-[#718491] tabular-money">
+                        de {formatCurrency(credit.initialAmount)}
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Saldo Restante Big Display */}
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                      Saldo Disponível
-                    </span>
-                    <p
-                      className={`text-lg font-black font-mono leading-tight ${
-                        isFinished ? 'text-slate-500 line-through' : 'text-emerald-400'
-                      }`}
-                    >
-                      {formatCurrency(credit.remainingAmount)}
-                    </p>
-                    <span className="text-[10px] text-slate-400">
-                      de {formatCurrency(credit.initialAmount)}
-                    </span>
-                  </div>
+                  {credit.description && (
+                    <div className="rounded-[12px] bg-[#0B1A21] border border-[#254049]/70 px-3 py-2 text-[12px] text-[#A7B6C5] flex items-start gap-2">
+                      <FileText className="w-3.5 h-3.5 text-[#718491] shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{credit.description}</span>
+                    </div>
+                  )}
                 </div>
 
-                {/* Description / Motivo */}
-                {credit.description && (
-                  <p className="text-xs text-slate-300 mt-2 bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80 leading-relaxed">
-                    📝 <strong>Referente a:</strong> {credit.description}
-                  </p>
-                )}
+                <div className="space-y-2.5">
+                  <div className="pt-2.5 border-t border-[#254049]/70 flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      {!isFinished && (
+                        <button
+                          type="button"
+                          onClick={() => setCreditToDeduct(credit)}
+                          className="min-h-[36px] px-3 rounded-xl bg-[#0B1A21] hover:bg-[#142A32] border border-[#F5CB55]/70 text-[#F5CB55] text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <ArrowDownRight className="w-3.5 h-3.5" />
+                          <span>Abater</span>
+                        </button>
+                      )}
 
-                {/* Action Buttons Row */}
-                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-1.5 flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    {/* Abater Crédito Button (only if active) */}
-                    {!isFinished && (
                       <button
                         type="button"
-                        onClick={() => setCreditToDeduct(credit)}
-                        className="flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer active:scale-95"
-                        title="Abater valor quando o cliente usar o crédito"
+                        onClick={() => handleShareWhatsApp(credit)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[#0D2E29] hover:bg-[#123d36] border border-[#00D68F]/35 text-[#35F2B0] text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                       >
-                        <ArrowDownRight className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Abater Crédito</span>
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp</span>
                       </button>
-                    )}
+                    </div>
 
-                    {/* WhatsApp Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleShareWhatsApp(credit)}
-                      className="flex items-center gap-1 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer active:scale-95"
-                      title="Enviar comprovante pelo WhatsApp"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>WhatsApp</span>
-                    </button>
-                  </div>
+                    <div className="flex items-center gap-1">
+                      {hasUsages && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedHistoryId(isExpanded ? null : credit.id)}
+                          className="min-h-[34px] px-2.5 rounded-xl bg-[#142A32] border border-[#254049] text-[11px] font-medium text-[#A7B6C5] hover:text-[#F5F7FA] inline-flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          <span>{credit.usages.length}</span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
 
-                  <div className="flex items-center gap-1">
-                    {/* View History Toggle Button */}
-                    {hasUsages && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setExpandedHistoryId(isExpanded ? null : credit.id)
-                        }
-                        className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-white bg-slate-800 px-2 py-1.5 rounded-lg transition cursor-pointer"
-                        title="Ver histórico de utilizações"
+                        onClick={() => setCreditToDelete(credit)}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[#718491] hover:text-[#F87171] hover:bg-[#F87171]/10 transition cursor-pointer"
+                        title="Excluir vale-crédito"
+                        aria-label="Excluir vale-crédito"
                       >
-                        <History className="w-3 h-3 text-slate-400" />
-                        <span>Histórico ({credit.usages.length})</span>
-                        {isExpanded ? (
-                          <ChevronUp className="w-3 h-3" />
-                        ) : (
-                          <ChevronDown className="w-3 h-3" />
-                        )}
+                        <Trash2 className="w-4 h-4" />
                       </button>
-                    )}
-
-                    {/* Delete button (immediate tap without blocking confirm) */}
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCredit(credit.id)}
-                      className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 rounded-lg transition cursor-pointer active:scale-95"
-                      title="Excluir este vale-crédito"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </div>
                   </div>
-                </div>
 
-                {/* Expanded Usage History List */}
-                {isExpanded && hasUsages && (
-                  <div className="mt-2.5 pt-2 border-t border-slate-800 space-y-1.5 animate-in fade-in">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                      Utilizações Anteriores:
-                    </span>
-                    <div className="space-y-1">
+                  {isExpanded && hasUsages && (
+                    <div className="pt-2 border-t border-[#254049]/60 space-y-1.5">
+                      <span className="text-[11px] font-medium text-[#718491] block">
+                        Utilizações anteriores
+                      </span>
                       {credit.usages.map((u) => (
                         <div
                           key={u.id}
-                          className="flex items-center justify-between text-[11px] p-2 rounded-lg bg-slate-950/80 border border-slate-800"
+                          className="flex items-center justify-between text-[12px] px-3 py-2 rounded-xl bg-[#0B1A21] border border-[#254049]/70"
                         >
-                          <div>
-                            <span className="font-bold text-white">{u.notes || 'Compras no brechó'}</span>
-                            <p className="text-[10px] text-slate-400">
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#F5F7FA] block truncate">
+                              {u.notes || 'Compras no brechó'}
+                            </span>
+                            <span className="text-[11px] text-[#718491]">
                               {formatDateBR(u.date)} {u.time ? `às ${u.time}` : ''}
-                            </p>
+                            </span>
                           </div>
-                          <span className="font-mono font-bold text-amber-400">
+                          <span className="font-semibold text-[#F5CB55] tabular-money shrink-0 ml-2">
                             - {formatCurrency(u.amount)}
                           </span>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
-      {/* Modal to Add New Credit */}
       <AddCreditModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
@@ -401,7 +384,6 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
         businessName={businessName}
       />
 
-      {/* Modal to Deduct / Use Credit */}
       <DeductCreditModal
         credit={creditToDeduct}
         isOpen={Boolean(creditToDeduct)}
@@ -409,6 +391,23 @@ export const CreditsTab: React.FC<CreditsTabProps> = ({
         onDeductCredit={onDeductCredit}
         businessName={businessName}
       />
+
+      <ConfirmDialog
+        isOpen={Boolean(creditToDelete)}
+        onClose={() => setCreditToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title="Excluir vale-crédito?"
+        description={
+          creditToDelete
+            ? `O vale-crédito de ${creditToDelete.customerName} (${formatCurrency(
+                creditToDelete.remainingAmount
+              )}) será removido permanentemente.`
+            : ''
+        }
+        confirmLabel="Excluir crédito"
+      />
+
+      <ToastNotification message={toastMsg} onDismiss={() => setToastMsg(null)} />
     </div>
   );
 };

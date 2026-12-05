@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useSalesData } from './hooks/useSalesData';
 import { useCreditsData } from './hooks/useCreditsData';
 import { Header } from './components/Header';
-import { BottomNav, NavTab } from './components/BottomNav';
+import { BottomNav, DesktopSidebar, NavTab } from './components/BottomNav';
+import { MonthSelector } from './components/ui/MonthSelector';
+import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { TodayTab } from './components/TodayTab';
 import { MonthTab } from './components/MonthTab';
 import { CreditsTab } from './components/CreditsTab';
@@ -30,7 +32,6 @@ export default function App() {
     isLoaded,
     addOrUpdateSale,
     addCost,
-    convertSaleEntryToCost,
     deleteCostEntry,
     deleteSale,
     deleteSaleEntry,
@@ -58,7 +59,6 @@ export default function App() {
   const [saleToEdit, setSaleToEdit] = useState<DailySale | null>(null);
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
 
-  // Month navigation handlers
   const handlePrevMonth = () => {
     if (selectedMonth === 1) {
       setSelectedMonth(12);
@@ -90,33 +90,44 @@ export default function App() {
   };
 
   if (!isLoaded) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-slate-950 text-emerald-400">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-emerald-500/20 border-t-emerald-400 rounded-full animate-spin"></div>
-          <span className="text-xs font-bold text-slate-300">Carregando Controle de Vendas...</span>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
-      {/* Mobile container centered on desktop screens */}
-      <div className="w-full max-w-md mx-auto flex-1 flex flex-col relative bg-slate-950 shadow-2xl min-h-screen border-x border-slate-800/40">
-        {/* Top Header */}
+    <div className="min-h-screen bg-[#071218] text-[#F5F7FA] flex selection:bg-[#00D68F] selection:text-[#071218]">
+      {/* Responsive Desktop Sidebar */}
+      <DesktopSidebar
+        businessName={settings.businessName}
+        currentTab={currentTab}
+        onTabChange={setCurrentTab}
+        onOpenNewSale={() => handleOpenNewSale()}
+        onOpenNewCost={handleOpenNewCost}
+        activeCreditsCount={activeCreditsCount}
+      />
+
+      {/* Main Responsive Workspace Column */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* Top App Header */}
         <Header
           businessName={settings.businessName}
-          selectedYear={selectedYear}
-          selectedMonth={selectedMonth}
-          onPrevMonth={handlePrevMonth}
-          onNextMonth={handleNextMonth}
-          onOpenNewSale={() => handleOpenNewSale()}
+          currentTab={currentTab}
           onOpenCalculator={() => setIsCalculatorOpen(true)}
+          onNavigateToCredits={() => setCurrentTab('credits')}
+          onNavigateToSettings={() => setCurrentTab('settings')}
+          activeCreditsCount={activeCreditsCount}
+          totalActiveCreditsBalance={totalActiveBalance}
         />
 
-        {/* Main Content Area */}
-        <main className="flex-1 p-4 space-y-4">
+        {/* Main Scrollable Content */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 lg:px-6 pt-4 pb-28 lg:pb-10 space-y-4">
+          {/* Dedicated Month Selector Card */}
+          <MonthSelector
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+          />
+
           {/* PWA Install Banner */}
           <PWAInstallBanner />
 
@@ -134,6 +145,7 @@ export default function App() {
               onDeleteCostEntry={deleteCostEntry}
               onUpdateSaleEntry={updateSaleEntry}
               onNavigateToCredits={() => setCurrentTab('credits')}
+              onNavigateToSettings={() => setCurrentTab('settings')}
               activeCreditsCount={activeCreditsCount}
               totalActiveCreditsBalance={totalActiveBalance}
             />
@@ -179,57 +191,53 @@ export default function App() {
             />
           )}
         </main>
-
-        {/* Bottom Ergonomic Mobile Navigation */}
-        <BottomNav
-          currentTab={currentTab}
-          onTabChange={setCurrentTab}
-          onOpenNewSale={() => handleOpenNewSale()}
-          activeCreditsCount={activeCreditsCount}
-        />
-
-        {/* Modal for adding/editing sales results or costs */}
-        <SaleFormModal
-          isOpen={isModalOpen}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSaleToEdit(null);
-            setSaleModalType('sale');
-          }}
-          onSave={addOrUpdateSale}
-          onSaveCost={addCost}
-          initialSale={saleToEdit}
-          initialType={saleModalType}
-          settings={settings}
-          existingSales={sales}
-        />
-
-        {/* Global In-App Quick Calculator */}
-        <CalculatorModal
-          isOpen={isCalculatorOpen}
-          onClose={() => setIsCalculatorOpen(false)}
-          onLaunchAsSale={(calculatedVal) => {
-            handleOpenNewSale({
-              id: '',
-              date: '',
-              totalSales: calculatedVal,
-              cost: 0,
-              profit: 0,
-              profitMargin: 0,
-              salesCount: 1,
-              averageTicket: calculatedVal,
-              createdAt: '',
-              updatedAt: '',
-            });
-          }}
-        />
-
-        {/* Global Firebase Vercel Domain Helper Modal */}
-        <FirebaseAuthHelperModal
-          isOpen={isUnauthorizedDomain}
-          onClose={clearAuthError}
-        />
       </div>
+
+      {/* Fixed Bottom Mobile Navigation */}
+      <BottomNav
+        currentTab={currentTab}
+        onTabChange={setCurrentTab}
+        activeCreditsCount={activeCreditsCount}
+      />
+
+      {/* Modal for adding/editing sales or costs */}
+      <SaleFormModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setSaleToEdit(null);
+          setSaleModalType('sale');
+        }}
+        onSave={addOrUpdateSale}
+        onSaveCost={addCost}
+        initialSale={saleToEdit}
+        initialType={saleModalType}
+        settings={settings}
+        existingSales={sales}
+      />
+
+      {/* Global In-App Quick Calculator */}
+      <CalculatorModal
+        isOpen={isCalculatorOpen}
+        onClose={() => setIsCalculatorOpen(false)}
+        onLaunchAsSale={(calculatedVal) => {
+          handleOpenNewSale({
+            id: '',
+            date: '',
+            totalSales: calculatedVal,
+            cost: 0,
+            profit: 0,
+            profitMargin: 0,
+            salesCount: 1,
+            averageTicket: calculatedVal,
+            createdAt: '',
+            updatedAt: '',
+          });
+        }}
+      />
+
+      {/* Global Firebase Vercel Domain Helper Modal */}
+      <FirebaseAuthHelperModal isOpen={isUnauthorizedDomain} onClose={clearAuthError} />
     </div>
   );
 }

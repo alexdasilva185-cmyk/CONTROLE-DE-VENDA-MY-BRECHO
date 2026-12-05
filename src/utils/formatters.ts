@@ -176,3 +176,70 @@ export function parseBRInputToNumber(text: string): number {
   const num = parseFloat(clean);
   return isNaN(num) ? 0 : num;
 }
+
+function addBRThousandDots(intDigits: string): string {
+  const cleaned = intDigits.replace(/^0+(?=\d)/, '') || '0';
+  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Formats currency input for sales and costs:
+ * - Up to 3 digits without comma (e.g. "5", "20", "150") stay as whole reais.
+ * - More than 3 digits (4+ digits, e.g. "5580" -> "55,80", "125080" -> "1.250,80")
+ *   automatically insert the decimal comma before the last 2 digits.
+ * - Preserves manual decimal comma/dot typing for smaller amounts (e.g. "5,50").
+ */
+export function formatAutoCurrencyInput(rawValue: string): string {
+  if (!rawValue) return '';
+
+  const cleaned = rawValue.replace(/[^\d.,]/g, '');
+  if (!cleaned) return '';
+
+  let normalized = cleaned;
+  if (normalized.includes(',')) {
+    normalized = normalized.replace(/\./g, '');
+  } else if (normalized.includes('.')) {
+    const parts = normalized.split('.');
+    if (parts.length === 2 && parts[1].length <= 2) {
+      normalized = `${parts[0]},${parts[1]}`;
+    } else {
+      normalized = normalized.replace(/\./g, '');
+    }
+  }
+
+  if (normalized.includes(',')) {
+    const firstCommaIdx = normalized.indexOf(',');
+    const rawInt = normalized.slice(0, firstCommaIdx).replace(/\D/g, '');
+    const rawDec = normalized.slice(firstCommaIdx + 1).replace(/\D/g, '');
+
+    if (rawDec.length <= 2) {
+      const cappedInt = rawInt.slice(0, 9);
+      const formattedInt = cappedInt ? addBRThousandDots(cappedInt) : '0';
+      return `${formattedInt},${rawDec}`;
+    }
+
+    const allDigits = (rawInt + rawDec).slice(0, 11);
+    const cents = allDigits.slice(-2);
+    const whole = allDigits.slice(0, -2);
+    return `${addBRThousandDots(whole)},${cents}`;
+  }
+
+  const digits = normalized.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+
+  if (digits.length <= 3) {
+    return digits.replace(/^0+(?=\d)/, '');
+  }
+
+  const cents = digits.slice(-2);
+  const whole = digits.slice(0, -2);
+  return `${addBRThousandDots(whole)},${cents}`;
+}
+
+export function formatNumberToBRInput(value: number): string {
+  if (!isFinite(value) || isNaN(value) || value <= 0) return '';
+  return new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
