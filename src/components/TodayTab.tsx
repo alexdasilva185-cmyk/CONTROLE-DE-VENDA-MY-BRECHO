@@ -324,16 +324,43 @@ export const TodayTab: React.FC<TodayTabProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Side-by-side Sync Status & Vale-Crédito Summary Cards */}
+      {/* Side-by-side Quick Sale (Mobile) / Sync Status (Desktop) & Vale-Crédito Summary Cards */}
       <div className="grid grid-cols-2 gap-3">
-        <SyncStatusCard
-          isConnected={Boolean(user)}
-          isOnline={isOnline}
-          isLoggingIn={isLoggingIn}
-          authError={authError}
-          userEmail={user?.email}
-          onAction={handleSyncCardAction}
-        />
+        {/* Mobile: Quick Sale Launch Card */}
+        <button
+          type="button"
+          onClick={() => onOpenNewSale()}
+          aria-label="Lançar nova venda"
+          className="lg:hidden btn-primary-green w-full text-left rounded-[18px] p-3.5 transition duration-200 cursor-pointer flex flex-col justify-between min-h-[104px]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#071218]/15 text-[#071218]">
+              <PlusCircle className="w-5 h-5 stroke-[2.4]" />
+            </div>
+            <span className="text-[11px] font-bold text-[#071218]/75">Rápido</span>
+          </div>
+          <div className="mt-2.5 min-w-0">
+            <p className="text-[15px] font-extrabold text-[#071218] leading-tight truncate">
+              Nova venda
+            </p>
+            <p className="text-[12px] font-medium text-[#071218]/80 mt-0.5 truncate">
+              Lançar agora
+            </p>
+          </div>
+        </button>
+
+        {/* Desktop: Cloud Sync Status Card */}
+        <div className="hidden lg:block">
+          <SyncStatusCard
+            isConnected={Boolean(user)}
+            isOnline={isOnline}
+            isLoggingIn={isLoggingIn}
+            authError={authError}
+            userEmail={user?.email}
+            onAction={handleSyncCardAction}
+          />
+        </div>
+
         <CreditSummaryCard
           activeCreditsCount={activeCreditsCount}
           totalActiveBalance={totalActiveCreditsBalance}

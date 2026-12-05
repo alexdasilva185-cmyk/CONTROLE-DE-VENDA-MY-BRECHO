@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from './ui/Modal';
 import { ToastNotification, ToastVariant } from './ui/ToastNotification';
+import { SyncStatusCard } from './ui/SyncStatusCard';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -53,6 +55,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     signInWithGoogle,
     signOutUser,
   } = useAuth();
+  const isOnline = useOnlineStatus();
 
   const [businessName, setBusinessName] = useState(settings.businessName || '');
   const [defaultMargin, setDefaultMargin] = useState(String(settings.defaultProfitMargin || 50));
@@ -180,6 +183,30 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           Gerencie sua conta em nuvem, preferências do brechó e backups
         </p>
       </div>
+
+      {/* Cloud Sync Status Card */}
+      <SyncStatusCard
+        isConnected={Boolean(user)}
+        isOnline={isOnline}
+        isLoggingIn={isLoggingIn || syncingCloud}
+        authError={authError}
+        userEmail={user?.email}
+        onAction={() => {
+          if (authError) {
+            setShowAuthHelper(true);
+            return;
+          }
+          if (!isOnline) {
+            notify('Sem internet no momento. Dados salvos localmente.', 'warning');
+            return;
+          }
+          if (!user) {
+            void signInWithGoogle();
+            return;
+          }
+          void handleManualCloudSync();
+        }}
+      />
 
       {/* Responsive 2-column grid on desktop */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
