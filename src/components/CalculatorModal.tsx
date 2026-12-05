@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { Check, Delete, Calculator } from 'lucide-react';
-import { formatCurrency } from '../utils/formatters';
+import {
+  formatCurrency,
+  formatAutoCurrencyInput,
+  parseBRInputToNumber,
+} from '../utils/formatters';
 import { Modal } from './ui/Modal';
 
 interface CalculatorModalProps {
@@ -8,6 +12,13 @@ interface CalculatorModalProps {
   onClose: () => void;
   onApplyValue?: (value: number) => void;
   onLaunchAsSale?: (value: number) => void;
+}
+
+function formatBRResult(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 export const CalculatorModal: React.FC<CalculatorModalProps> = ({
@@ -18,6 +29,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
 }) => {
   const [expression, setExpression] = useState<string>('');
   const [currentNumber, setCurrentNumber] = useState<string>('0');
+  const [manualComma, setManualComma] = useState<boolean>(false);
   const [historyItems, setHistoryItems] = useState<string[]>([]);
   const [justEvaluated, setJustEvaluated] = useState<boolean>(false);
 
@@ -25,40 +37,67 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
 
   const handleDigit = (digit: string) => {
     if (justEvaluated) {
-      setCurrentNumber(digit);
       setExpression('');
       setJustEvaluated(false);
+      if (digit === ',') {
+        setCurrentNumber('0,');
+        setManualComma(true);
+      } else {
+        setCurrentNumber(digit);
+        setManualComma(false);
+      }
       return;
     }
 
-    if (currentNumber === '0' && digit !== ',') {
-      setCurrentNumber(digit);
-    } else {
-      if (digit === ',' && currentNumber.includes(',')) return;
-      setCurrentNumber((prev) => prev + digit);
+    if (digit === ',') {
+      if (currentNumber.includes(',')) return;
+      setCurrentNumber((prev) => `${prev},`);
+      setManualComma(true);
+      return;
     }
+
+    if (currentNumber === '0') {
+      setCurrentNumber(digit);
+      setManualComma(false);
+      return;
+    }
+
+    const formatted = formatAutoCurrencyInput(`${currentNumber}${digit}`);
+    setCurrentNumber(formatted || '0');
   };
 
   const handleOperator = (op: string) => {
-    const num = currentNumber;
+    const cleanNum = currentNumber.endsWith(',')
+      ? currentNumber.slice(0, -1) || '0'
+      : currentNumber;
+
     if (justEvaluated) {
-      setExpression(`${num} ${op} `);
+      setExpression(`${cleanNum} ${op} `);
       setCurrentNumber('0');
+      setManualComma(false);
       setJustEvaluated(false);
       return;
     }
 
-    if (num !== '0' || expression === '') {
-      setExpression((prev) => `${prev}${num} ${op} `);
+    if (cleanNum !== '0' || expression === '') {
+      setExpression((prev) => `${prev}${cleanNum} ${op} `);
       setCurrentNumber('0');
+      setManualComma(false);
     }
   };
 
   const handleEquals = () => {
     if (!expression && currentNumber === '0') return;
 
-    const fullExpr = `${expression}${currentNumber}`;
-    const sanitized = fullExpr.replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/');
+    const cleanCurrent = currentNumber.endsWith(',')
+      ? currentNumber.slice(0, -1) || '0'
+      : currentNumber;
+    const fullExpr = `${expression}${cleanCurrent}`;
+    const sanitized = fullExpr
+      .replace(/\./g, '')
+      .replace(/,/g, '.')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/');
 
     try {
       if (!/^[0-9+\-*/. ()]+$/.test(sanitized)) {
@@ -69,14 +108,16 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
       const result = Function(`'use strict'; return (${sanitized})`)();
       if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
         const rounded = Math.round(result * 100) / 100;
-        const formatted = rounded.toFixed(2).replace('.', ',');
+        const formatted = formatBRResult(rounded);
         setHistoryItems((prev) => [`${fullExpr} = ${formatted}`, ...prev.slice(0, 4)]);
         setCurrentNumber(formatted);
         setExpression('');
+        setManualComma(false);
         setJustEvaluated(true);
       }
     } catch {
       setCurrentNumber('Erro');
+      setManualComma(false);
       setJustEvaluated(true);
     }
   };
@@ -84,30 +125,57 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
   const handleClear = () => {
     setExpression('');
     setCurrentNumber('0');
+    setManualComma(false);
     setJustEvaluated(false);
   };
 
   const handleBackspace = () => {
-    if (justEvaluated) {
+    if (justEvaluated || currentNumber === 'Erro') {
       handleClear();
       return;
     }
-    if (currentNumber.length > 1) {
-      setCurrentNumber((prev) => prev.slice(0, -1));
-    } else {
-      setCurrentNumber('0');
+
+    if (manualComma) {
+      const sliced = currentNumber.slice(0, -1);
+      if (!sliced || sliced === '0') {
+        setCurrentNumber('0');
+        setManualComma(false);
+        return;
+      }
+      if (!sliced.includes(',')) {
+        setManualComma(false);
+        const rawDigits = sliced.replace(/\D/g, '');
+        setCurrentNumber(formatAutoCurrencyInput(rawDigits) || '0');
+      } else {
+        setCurrentNumber(sliced);
+      }
+      return;
     }
+
+    const digits = currentNumber.replace(/\D/g, '');
+    if (digits.length <= 1) {
+      setCurrentNumber('0');
+      return;
+    }
+    const nextDigits = digits.slice(0, -1);
+    setCurrentNumber(formatAutoCurrencyInput(nextDigits) || '0');
   };
 
   const handlePercent = () => {
-    const val = parseFloat(currentNumber.replace(',', '.'));
+    const val = parseBRInputToNumber(currentNumber);
     if (!isNaN(val)) {
-      const res = (val / 100).toFixed(2).replace('.', ',');
+      const res = formatBRResult(Math.round((val / 100) * 100) / 100);
       setCurrentNumber(res);
+      setManualComma(false);
     }
   };
 
-  const numericResult = parseFloat(currentNumber.replace(',', '.')) || 0;
+  const numericResult =
+    currentNumber === 'Erro'
+      ? 0
+      : currentNumber.startsWith('-')
+      ? -parseBRInputToNumber(currentNumber)
+      : parseBRInputToNumber(currentNumber);
 
   const handleUseValue = () => {
     if (onApplyValue) {
